@@ -1,0 +1,85 @@
+# Зеркало репозитория в GitVerse — российский «второй дом» Конторы
+# (разбор — claude/Переезд_с_GitHub_исследование_30.11.2026 в проекте «Контора»).
+# После каждого push, удаления ветки или тега и раз в сутки ветки и теги GitHub
+# копируются в GitVerse один в один: чего нет на GitHub, в GitVerse удаляется.
+#
+# Настройка: Settings → Secrets and variables → Actions
+#   секрет     GITVERSE_TOKEN — токен GitVerse с доступом «Репозитории»;
+#   переменная GITVERSE_USER  — логин в GitVerse (как в адресе gitverse.ru/<логин>);
+#   переменная GITVERSE_OWNER — владелец в GitVerse, если это организация (иначе не нужна);
+#   переменная GITVERSE_REPO  — имя в GitVerse, если оно отличается от имени на GitHub.
+# Без секрета или логина запуск ничего не делает и завершается успешно.
+# Не переносятся: LFS-объекты, задачи, PR и служебные ссылки GitHub (refs/pull/*).
+# Коммиты, отправленные из Actions с GITHUB_TOKEN, запуск не вызывают — их догоняет ночной запуск.
+name: Mirror to GitVerse
+
+on:
+  push:
+    branches: ['**']
+    tags: ['**']
+  delete:
+  schedule:
+    - cron: '41 2 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: mirror-gitverse
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Mirror branches and tags to GitVerse
+        env:
+          GV_TOKEN: ${{ secrets.GITVERSE_TOKEN }}
+          GV_USER: ${{ vars.GITVERSE_USER }}
+          GV_OWNER: ${{ vars.GITVERSE_OWNER }}
+          GV_REPO: ${{ vars.GITVERSE_REPO }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ -z "$GV_TOKEN" ] || [ -z "$GV_USER" ]; then
+            echo "::notice title=GitVerse::Зеркало не настроено: нужен секрет GITVERSE_TOKEN и переменная GITVERSE_USER"
+            exit 0
+          fi
+          owner="${GV_OWNER:-$GV_USER}"
+          repo="${GV_REPO:-${GITHUB_REPOSITORY#*/}}"
+          src="https://github.com/${GITHUB_REPOSITORY}.git"
+          dst="https://gitverse.ru/${owner}/${repo}.git"
+          gh_auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          gv_auth=$(printf '%s:%s' "$GV_USER" "$GV_TOKEN" | base64 -w0)
+          echo "::add-mask::$gh_auth"
+          echo "::add-mask::$gv_auth"
+          export GIT_TERMINAL_PROMPT=0
+          gv() { git -c "http.https://gitverse.ru/.extraHeader=Authorization: Basic $gv_auth" "$@"; }
+
+          git init -q --bare mirror.git
+          cd mirror.git
+          git -c "http.https://github.com/.extraHeader=Authorization: Basic $gh_auth" \
+            fetch -q --prune "$src" '+refs/heads/*:refs/heads/*' '+refs/tags/*:refs/tags/*'
+          count=$(git for-each-ref refs/heads refs/tags | wc -l)
+          if [ "$count" -eq 0 ]; then
+            echo "::error title=GitVerse::С GitHub не пришло ни одной ветки — зеркало не трогаю"
+            exit 1
+          fi
+
+          # Основная ветка — отдельным первым push: в пустом репозитории GitVerse основной становится первая пришедшая ветка.
+          head=$(git -c "http.https://github.com/.extraHeader=Authorization: Basic $gh_auth" \
+            ls-remote --symref "$src" HEAD | awk '/^ref:/ { sub("refs/heads/", "", $2); print $2; exit }')
+          if [ -n "$head" ] && git rev-parse -q --verify "refs/heads/$head" > /dev/null; then
+            gv push "$dst" "+refs/heads/$head:refs/heads/$head"
+          fi
+          gv push --prune "$dst" '+refs/heads/*:refs/heads/*' '+refs/tags/*:refs/tags/*'
+
+          git for-each-ref refs/heads refs/tags --format='%(objectname) %(refname)' | sort > ../want.txt
+          gv ls-remote "$dst" 'refs/heads/*' 'refs/tags/*' | grep -v '\^{}$' | tr '\t' ' ' | sort > ../have.txt
+          if ! diff -u ../want.txt ../have.txt; then
+            echo "::error title=GitVerse::Зеркало ${owner}/${repo} расходится с GitHub — разница выше"
+            exit 1
+          fi
+          echo "GitVerse ${owner}/${repo}: веток и тегов — ${count}, совпадают с GitHub" >> "$GITHUB_STEP_SUMMARY"

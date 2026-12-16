@@ -5,9 +5,11 @@ https://chat-test.ru/v1/models       401
 https://plotnikovsp.ru/              200  Плотников
 https://eveagent.ru/                 200
 https://odnazayavka.ru/              200  Одна заявка
-https://bionics.su/api/health        200
-https://institute.bionics.su/        200
-https://conference.bionics.su/       200
+# Сайты Института Бионики — на паузе с 16.12 (ведущий: пока Рубцов не напишет, что продолжаем; снаружи не
+# отвечают с 02.12). Вернуть — убрать «# » у трёх строк ниже.
+# https://bionics.su/api/health        200
+# https://institute.bionics.su/        200
+# https://conference.bionics.su/       200
 https://pelengradar.ru/              200  Пеленг
 https://evgrafai.ru/                 200  Евграф
 https://6stulev.ru/                  200  Шесть стульев

@@ -11,6 +11,6 @@ https://conference.bionics.su/       200
 https://pelengradar.ru/              200  Пеленг
 https://evgrafai.ru/                 200  Евграф
 https://6stulev.ru/                  200  Шесть стульев
-https://jpgtodoc.ru/                 200  Документ в Word
-https://dostavka-zadonsk.ru/         200
-https://brokerradar.ru/              200
+https://jpgtodoc.ru/login            200  Документ в Word
+https://dostavka-zadonsk.ru/         200  Доставка Задонск
+https://brokerradar.ru/login         200

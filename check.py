@@ -25,6 +25,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import socket
 import sys
 import time
 import urllib.error
@@ -264,7 +265,14 @@ def run_setup() -> int:
 
 def run_probe() -> int:
     """Код ответа, переадресация, время и заголовок каждого адреса — чтобы выбрать код и слово для targets.txt."""
+    groups: dict[frozenset, str] = {}  # одинаковые адреса — одной буквой: сами IP в публичный журнал не пишем
     for url, expect, marker in targets():
+        host = urllib.parse.urlsplit(url).hostname or ""
+        try:
+            ips = frozenset(a[4][0] for a in socket.getaddrinfo(host, 443, proto=socket.IPPROTO_TCP))
+            dns = "адрес " + groups.setdefault(ips, "ABCDEFGHIJ"[len(groups) % 10])
+        except OSError as e:
+            dns = f"DNS: {type(e).__name__}"
         req = urllib.request.Request(url, headers={"User-Agent": UA})
         started, where, body = time.monotonic(), "", b""
         try:
@@ -274,13 +282,13 @@ def run_probe() -> int:
             code, where = e.code, e.headers.get("Location", "") or ""
         except Exception as e:
             why = f"{type(e).__name__}: {getattr(e, 'reason', e)}"
-            print(f"{url}: {scrub(why)[:200]}")
+            print(f"{url}: {dns}, {scrub(why)[:200]}")
             continue
         took = time.monotonic() - started
         title = re.search(rb"<title[^>]*>(.*?)</title>", body, re.S | re.I)
         title_text = title.group(1).decode("utf-8", "replace").strip()[:100] if title else ""
         has = "—" if not marker else ("есть" if marker.encode("utf-8") in body else "НЕТ")
-        line = (f"{url}: HTTP {code} (ждём {expect}), {took:.1f} с, слово «{marker}»: {has}, "
+        line = (f"{url}: {dns}, HTTP {code} (ждём {expect}), {took:.1f} с, слово «{marker}»: {has}, "
                 f"заголовок: {title_text!r}" + (f", переадресация на {scrub(where)}" if where else ""))
         print(line)
         summary("- " + line)

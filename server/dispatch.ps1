@@ -15,7 +15,8 @@ function Write-Log([string]$text) {
 }
 
 try {
-    $secure = Get-Content -LiteralPath (Join-Path $here 'token.dpapi') -Raw | ConvertTo-SecureString
+    # Set-Content дописывает перевод строки, а ConvertTo-SecureString на нём падает с FormatException — обрезаем.
+    $secure = (Get-Content -LiteralPath (Join-Path $here 'token.dpapi') -Raw).Trim() | ConvertTo-SecureString
     $token = [Runtime.InteropServices.Marshal]::PtrToStringBSTR(
         [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure))
 } catch {

@@ -1,5 +1,8 @@
 # Внешний сторож сайтов HOME-PC — раз в 10 минут с серверов GitHub (check.py, адреса — targets.txt).
 # Две неудачи подряд — сообщение в Telegram и упавший запуск (письмо от GitHub); снова доступны — сообщение.
+# Основной запуск — с HOME-PC раз в 10 минут через API (workflow_dispatch, source=server; server/README.md):
+# расписание GitHub на деле срабатывает 2–4 раза в сутки и осталось запасным — оно же замечает, что сервер
+# перестал запускать проверки.
 name: Uptime
 
 on:
@@ -11,7 +14,12 @@ on:
         description: 'check — проверить; setup — прислать id тем, кто нажал «Старт» у бота; test — пробное сообщение'
         default: check
         type: choice
-        options: [check, setup, test]
+        options: [check, setup, test, probe]
+      source:
+        description: 'кто запускает: server — задача на HOME-PC; manual — вручную'
+        default: manual
+        type: choice
+        options: [manual, server]
 
 concurrency:
   group: uptime  # запуски по очереди: состояние (две неудачи подряд) читает и пишет один запуск
@@ -24,7 +32,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
@@ -38,7 +46,9 @@ jobs:
         env:
           TG_TOKEN: ${{ secrets.TG_TOKEN }}
           TG_CHAT: ${{ secrets.TG_CHAT }}
-        run: python3 check.py "${{ inputs.mode || 'check' }}"
+          CHECK_SOURCE: ${{ github.event_name == 'schedule' && 'schedule' || inputs.source }}
+          MODE: ${{ inputs.mode || 'check' }}
+        run: python3 check.py "$MODE"
       - uses: actions/cache/save@v6
         if: always() && (inputs.mode || 'check') == 'check'
         with:

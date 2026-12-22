@@ -71,7 +71,7 @@ class RunCheck(unittest.TestCase):
         self.assertEqual(h.take(), [])
 
     def test_new_site_alerts_while_other_still_down(self):
-        """Регрессия 03.12–16.12: Институт недоступен, общая отметка глушила тревоги о всех остальных сайтах."""
+        """Регрессия 03.12–16.12: один сайт недоступен, общая отметка глушила тревоги о всех остальных сайтах."""
         h = self.h
         h.run()
         h.down = {URLS[2]}

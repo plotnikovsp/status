@@ -10,10 +10,10 @@
 
 ## Установка
 
-1. **Токен** (делает ведущий): GitHub → Settings → Developer settings → Fine-grained tokens → Generate:
+1. **Токен** (создаётся вручную): GitHub → Settings → Developer settings → Fine-grained tokens → Generate:
    репозиторий только `plotnikovsp/status`, права — **Actions: Read and write** (больше ничего), срок — год
    (напоминание о продлении — в «Сроках»).
-2. **Файл токена** (ведущий, в сеансе `plotnikovsp` на HOME-PC — по RDP или Moonlight; в задание очереди токен
+2. **Файл токена** (создаётся вручную, в сеансе `plotnikovsp` на HOME-PC — по RDP или Moonlight; в задание очереди токен
    не передаётся):
    ```powershell
    New-Item -ItemType Directory -Force D:\ai\status-dispatch | Out-Null
